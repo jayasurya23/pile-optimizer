@@ -97,10 +97,11 @@ jobs:
         # Compute and scale are re-asserted on every deploy so they live here
         # rather than as undocumented live edits.
         #
-        # min-replicas 1 is deliberate: with scale-to-zero the first request
-        # after the 5-minute cooldown paid a ~40s cold start (image pull +
-        # container start) before anything rendered. One warm replica costs a
-        # few dollars a month and takes first-byte to ~120ms.
+        # min-replicas 0 + a business-hours schedule (07:00-20:00 Mon-Fri, America/New_York,
+        # set on the app in Azure as the cron scale rule "business-hours", with an "http-wake"
+        # rule so a visit outside those hours still starts it after a cold start). `az
+        # containerapp update` leaves those scale rules alone; pinning min-replicas 1 here
+        # would keep it running 24/7 and undo the schedule (Azure cost review, Dec 2026).
         run: |
           # Ingress FIRST: default readiness probes hit the ingress target
           # port, so if this ran after the image update, a still-8080 ingress
@@ -117,7 +118,7 @@ jobs:
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --image "${{ vars.ACR_NAME }}.azurecr.io/${IMAGE_REPO}:${{ github.sha }}" \
             --cpu 0.25 --memory 0.5Gi \
-            --min-replicas 1 --max-replicas 2
+            --min-replicas 0 --max-replicas 2
 
       # The access gate lives in Azure config, not in this repo, so nothing here
       # would notice it being dropped. `az containerapp auth update --set` is
